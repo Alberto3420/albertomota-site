@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { buildBookPdf, type BookData } from '../lib/bookPdf'
 
 interface Props {
@@ -11,25 +11,25 @@ interface Props {
 export default function BookPdfButton({ getBook, fileName, label = 'Gerar PDF' }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [url, setUrl] = useState<string | null>(null)
-
-  useEffect(() => {
-    if (!url) return
-    const close = (e: KeyboardEvent) => e.key === 'Escape' && setUrl(null)
-    window.addEventListener('keydown', close)
-    return () => {
-      window.removeEventListener('keydown', close)
-      URL.revokeObjectURL(url)
-    }
-  }, [url])
+  const [fallbackUrl, setFallbackUrl] = useState<string | null>(null)
 
   async function generate() {
     setBusy(true)
     setError(null)
+    setFallbackUrl(null)
+    // Abre a aba já no clique (evita bloqueio de pop-up); o PDF entra nela quando ficar pronto.
+    const tab = window.open('', '_blank')
+    if (tab) tab.document.title = 'Gerando PDF…'
     try {
       const blob = await buildBookPdf(getBook())
-      setUrl(URL.createObjectURL(blob))
+      const url = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }))
+      if (tab && !tab.closed) {
+        tab.location.href = url
+      } else {
+        setFallbackUrl(url) // pop-up bloqueado: oferece o link
+      }
     } catch {
+      tab?.close()
       setError('Não foi possível gerar o PDF.')
     } finally {
       setBusy(false)
@@ -42,21 +42,10 @@ export default function BookPdfButton({ getBook, fileName, label = 'Gerar PDF' }
         {busy ? 'Gerando…' : label}
       </button>
       {error && <span className="ml-3 text-sm text-red-400">{error}</span>}
-      {url && (
-        <div className="fixed inset-0 z-50 flex flex-col bg-black/80 p-3 sm:p-6" role="dialog" aria-modal="true">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 text-white">
-            <p className="font-semibold">Pré-visualização do PDF</p>
-            <div className="flex gap-3">
-              <a href={url} download={fileName} className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-body">
-                Baixar PDF
-              </a>
-              <button onClick={() => setUrl(null)} className="rounded-full border border-white/40 px-5 py-2 text-sm">
-                Fechar
-              </button>
-            </div>
-          </div>
-          <iframe title="Pré-visualização do PDF" src={url} className="min-h-0 w-full flex-1 rounded-lg bg-white" />
-        </div>
+      {fallbackUrl && (
+        <a href={fallbackUrl} target="_blank" rel="noreferrer" download={fileName} className="ml-3 text-sm font-semibold text-gold-light underline">
+          Pop-up bloqueado — clique aqui para abrir o PDF
+        </a>
       )}
     </>
   )
