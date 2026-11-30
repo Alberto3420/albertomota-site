@@ -45,8 +45,8 @@ function PageTextarea({ id, value, onChange }: { id: string; value: string; onCh
         onChange={(e) => onChange(e.target.value)}
         spellCheck
         placeholder="Comece a escrever…"
-        style={{ fontFamily: 'Georgia, "Times New Roman", serif', lineHeight: 1.85, minHeight: '70vh' }}
-        className="mx-auto block w-full max-w-[780px] resize-none overflow-hidden rounded-sm bg-white px-6 py-10 text-[19px] text-[#1c1c1c] shadow-[0_2px_14px_rgba(0,0,0,0.35)] outline-none placeholder:text-[#1c1c1c]/30 sm:px-16 sm:py-14"
+        style={{ fontFamily: '"EB Garamond", Garamond, Georgia, serif', lineHeight: 1.7, minHeight: '70vh' }}
+        className="mx-auto block w-full max-w-[780px] resize-none overflow-hidden rounded-sm bg-white px-6 py-10 text-[22px] text-[#1c1c1c] shadow-[0_2px_14px_rgba(0,0,0,0.35)] outline-none placeholder:text-[#1c1c1c]/30 sm:px-16 sm:py-14"
       />
     </div>
   )
