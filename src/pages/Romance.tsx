@@ -28,7 +28,7 @@ export interface FieldDef {
 }
 
 /** Área de escrita estilo folha de papel: fundo branco, fonte serifada maior, cresce com o texto. */
-function PageTextarea({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+function PageTextarea({ id, value, onChange, focus = false }: { id: string; value: string; onChange: (v: string) => void; focus?: boolean }) {
   const ref = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -36,8 +36,11 @@ function PageTextarea({ id, value, onChange }: { id: string; value: string; onCh
     el.style.height = 'auto'
     el.style.height = `${el.scrollHeight}px`
   }, [value])
+  useEffect(() => {
+    if (focus) ref.current?.focus()
+  }, [focus])
   return (
-    <div className="mt-2 rounded-lg bg-[#e9e6df] px-2 py-5 sm:px-6 sm:py-8">
+    <div className={focus ? 'px-2 pb-28 pt-4 sm:px-6' : 'mt-2 rounded-lg bg-[#e9e6df] px-2 py-5 sm:px-6 sm:py-8'}>
       <textarea
         ref={ref}
         id={id}
@@ -141,7 +144,36 @@ export function RowEditor({ table, row, fields, onSaved, onDelete, deleteLabel =
   const saveRef = useRef(save)
   saveRef.current = save
 
+  const pageField = fields.find((f) => f.page)
+  const titleField = fields.find((f) => f.type === 'text')
+  const [focus, setFocus] = useState(false)
+  const [typing, setTyping] = useState(false)
+  const [goal, setGoal] = useState(() => readNum('wr-goal', 500))
+  const [today, setToday] = useState(() => readNum(todayKey(), 0))
+
+  useEffect(() => {
+    if (!focus) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFocus(false)
+    }
+    window.addEventListener('keydown', onKey)
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prev
+    }
+  }, [focus])
+
   function edit(key: string, value: string | number) {
+    if (pageField && key === pageField.key) {
+      const gained = wordCount(String(value)) - wordCount(String(latest.current[key] ?? ''))
+      if (gained > 0) {
+        const total = readNum(todayKey(), 0) + gained
+        writeNum(todayKey(), total)
+        setToday(total)
+      }
+    }
     latest.current = { ...latest.current, [key]: value }
     setValues(latest.current)
     dirty.current = true
@@ -164,10 +196,78 @@ export function RowEditor({ table, row, fields, onSaved, onDelete, deleteLabel =
     }
   }, [])
 
+  const words = pageField ? wordCount(String(values[pageField.key] ?? '')) : 0
+  const pct = Math.min(100, Math.round((today / goal) * 100))
+
+  if (focus && pageField) {
+    const pid = `${table}-${row.id}-${pageField.key}`
+    return (
+      <div
+        className="fixed inset-0 z-50 overflow-y-auto bg-[#1f1b17] text-[#e9e1d3]"
+        onKeyDown={() => setTyping(true)}
+        onMouseMove={() => typing && setTyping(false)}
+      >
+        <div className={`sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#1f1b17]/95 px-5 py-3 transition-opacity duration-500 ${typing ? 'opacity-0' : 'opacity-100'}`}>
+          {titleField ? (
+            <input
+              value={String(values[titleField.key] ?? '')}
+              onChange={(e) => edit(titleField.key, e.target.value)}
+              placeholder="Título"
+              style={{ fontFamily: '"EB Garamond", Garamond, Georgia, serif' }}
+              className="min-w-0 flex-1 bg-transparent text-2xl text-[#e9e1d3] outline-none placeholder:text-[#e9e1d3]/30"
+            />
+          ) : (
+            <span />
+          )}
+          <button onClick={() => setFocus(false)} className="shrink-0 rounded-full border border-[#e9e1d3]/30 px-4 py-1.5 text-sm hover:bg-white/10">
+            Sair do foco (Esc)
+          </button>
+        </div>
+        <PageTextarea id={pid} focus value={String(values[pageField.key] ?? '')} onChange={(v) => edit(pageField.key, v)} />
+        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-[#e9e1d3]/10 bg-[#1f1b17]/95 px-5 py-3 text-xs text-[#e9e1d3]/70">
+          <div className="mx-auto flex max-w-[780px] flex-wrap items-center justify-between gap-x-5 gap-y-1">
+            <span>
+              {words.toLocaleString('pt-BR')} palavras · ~{Math.max(1, Math.ceil(words / 250))} pág. · {Math.max(1, Math.ceil(words / 200))} min de leitura
+            </span>
+            <span className="flex items-center gap-2">
+              Hoje: {today.toLocaleString('pt-BR')} /
+              <input
+                type="number"
+                min={50}
+                step={50}
+                value={goal}
+                onChange={(e) => {
+                  const g = Math.max(50, Number(e.target.value) || 50)
+                  setGoal(g)
+                  writeNum('wr-goal', g)
+                }}
+                aria-label="Meta diária de palavras"
+                className="w-16 rounded bg-white/10 px-1 py-0.5 text-center outline-none"
+              />
+              <span className="h-1.5 w-24 overflow-hidden rounded-full bg-white/15">
+                <span className="block h-full bg-[#d4a24c] transition-all" style={{ width: `${pct}%` }} />
+              </span>
+              {pct >= 100 && <span className="text-[#d4a24c]">meta batida!</span>}
+            </span>
+            <span className={`flex items-center gap-1.5 ${saveState === 'error' ? 'text-red-400' : ''}`}>
+              <span className={`h-2 w-2 rounded-full ${saveState === 'saved' ? 'bg-emerald-400' : saveState === 'error' ? 'bg-red-400' : 'bg-[#d4a24c]'}`} />
+              {SAVE_LABEL[saveState]}
+            </span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
   return (
     <div className="rounded-2xl border border-[#24457a] bg-[#0f2547] p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <span className={`text-xs ${saveState === 'error' ? 'text-red-400' : 'text-paper/50'}`}>{SAVE_LABEL[saveState]}</span>
+        {pageField && (
+          <button onClick={() => setFocus(true)} className="header-cta">
+            ✎ Escrever em modo foco
+          </button>
+        )}
         {onDelete && (
           <button onClick={() => onDelete(row)} className="text-sm font-medium text-red-400 hover:underline">
             {deleteLabel}
@@ -182,6 +282,7 @@ export function RowEditor({ table, row, fields, onSaved, onDelete, deleteLabel =
             <div key={f.key} className={f.half ? '' : 'sm:col-span-2'}>
               <label htmlFor={id} className="text-sm font-medium">
                 {f.label}
+                {f.page && <span className="ml-2 text-xs font-normal text-paper/45">{words.toLocaleString('pt-BR')} palavras · meta de hoje {pct}%</span>}
               </label>
               {f.type === 'textarea' && f.page ? (
                 <PageTextarea id={id} value={String(value)} onChange={(v) => edit(f.key, v)} />
@@ -336,6 +437,24 @@ const TABS: { id: Tab; label: string }[] = [
 export function wordCount(text: string) {
   const t = text.trim()
   return t ? t.split(/\s+/).length : 0
+}
+
+// Meta diária de palavras (guardada só neste navegador).
+const todayKey = () => `wr-day-${new Date().toISOString().slice(0, 10)}`
+function readNum(key: string, fallback: number) {
+  try {
+    const n = Number(localStorage.getItem(key))
+    return Number.isFinite(n) && n > 0 ? n : fallback
+  } catch {
+    return fallback
+  }
+}
+function writeNum(key: string, n: number) {
+  try {
+    localStorage.setItem(key, String(n))
+  } catch {
+    /* sem armazenamento: ignora */
+  }
 }
 
 export default function Romance({ embedded = false }: { embedded?: boolean }) {
