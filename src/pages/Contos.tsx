@@ -13,7 +13,7 @@ const WORK_FIELDS: FieldDef[] = [
   { key: 'title', label: 'Título', type: 'text', half: true },
   { key: 'theme', label: 'Tema / tom', type: 'text', half: true, hint: 'Ex.: saudade, humor, cotidiano' },
   { key: 'synopsis', label: 'Sinopse / ideia central', type: 'textarea', rows: 4 },
-  { key: 'content', label: 'Texto', type: 'textarea', rows: 24 },
+  { key: 'content', label: 'Texto', type: 'textarea', rows: 24, page: true },
   { key: 'notes', label: 'Anotações', type: 'textarea', rows: 3 },
 ]
 

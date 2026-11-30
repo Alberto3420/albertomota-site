@@ -23,6 +23,33 @@ export interface FieldDef {
   nullable?: boolean
   hint?: string
   half?: boolean
+  /** Campo de escrita principal: aparece como uma página em branco. */
+  page?: boolean
+}
+
+/** Área de escrita estilo folha de papel: fundo branco, fonte serifada maior, cresce com o texto. */
+function PageTextarea({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [value])
+  return (
+    <div className="mt-2 rounded-lg bg-[#e9e6df] px-2 py-5 sm:px-6 sm:py-8">
+      <textarea
+        ref={ref}
+        id={id}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        spellCheck
+        placeholder="Comece a escrever…"
+        style={{ fontFamily: 'Georgia, "Times New Roman", serif', lineHeight: 1.85, minHeight: '70vh' }}
+        className="mx-auto block w-full max-w-[780px] resize-none overflow-hidden rounded-sm bg-white px-6 py-10 text-[19px] text-[#1c1c1c] shadow-[0_2px_14px_rgba(0,0,0,0.35)] outline-none placeholder:text-[#1c1c1c]/30 sm:px-16 sm:py-14"
+      />
+    </div>
+  )
 }
 
 const SAVE_LABEL: Record<SaveState, string> = {
@@ -52,7 +79,7 @@ const CHAPTER_FIELDS: FieldDef[] = [
   { key: 'status', label: 'Situação', type: 'select', options: CHAPTER_STATUS, half: true },
   { key: 'title', label: 'Título', type: 'text' },
   { key: 'synopsis', label: 'Sinopse', type: 'textarea', rows: 3 },
-  { key: 'content', label: 'Texto do capítulo', type: 'textarea', rows: 24 },
+  { key: 'content', label: 'Texto do capítulo', type: 'textarea', rows: 24, page: true },
   { key: 'notes', label: 'Anotações', type: 'textarea', rows: 3 },
 ]
 
@@ -156,7 +183,9 @@ export function RowEditor({ table, row, fields, onSaved, onDelete, deleteLabel =
               <label htmlFor={id} className="text-sm font-medium">
                 {f.label}
               </label>
-              {f.type === 'textarea' ? (
+              {f.type === 'textarea' && f.page ? (
+                <PageTextarea id={id} value={String(value)} onChange={(v) => edit(f.key, v)} />
+              ) : f.type === 'textarea' ? (
                 <textarea id={id} value={String(value)} rows={f.rows ?? 4} onChange={(e) => edit(f.key, e.target.value)} className={inputClass} />
               ) : f.type === 'select' ? (
                 <select id={id} value={String(value)} onChange={(e) => edit(f.key, e.target.value)} className={inputClass}>
